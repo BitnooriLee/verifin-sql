@@ -1,4 +1,4 @@
-# verifin-sql
+# Verifin-sql
 
 A Text-to-SQL and RAG agent for banking data, built so that the model can only see what the person asking is allowed to see.
 
