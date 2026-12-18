@@ -14,3 +14,15 @@ def conn():
         yield c
 
 
+@pytest.fixture
+def query_as(conn):
+    def run(advisor_id, sql, params=None):
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE app_reader")
+            if advisor_id is not None:
+                conn.execute(
+                    "SELECT set_config('app.advisor_id', %s, true)",
+                    (str(advisor_id),),
+                )
+            return conn.execute(sql, params).fetchall()
+    return run
