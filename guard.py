@@ -3,7 +3,6 @@ from sqlglot import exp
 from sqlglot.errors import ParseError
 
 ALLOWED_TABLES = {"advisors", "customers", "accounts", "transactions", "aml_flags"}
-BLOCKED_FUNCS = {"pg_sleep", "set_config", "current_setting", "pg_read_file"}
 MAX_LIMIT = 100
 WRITE_NODES = (exp.Insert, exp.Update, exp.Delete, exp.Drop,
                exp.Create, exp.Alter, exp.Command)
@@ -41,7 +40,7 @@ def check_sql(sql: str) -> str:
 
     # 5. 함수는 sqlglot이 아는 표준 함수만 허용 (모르는 함수 = Anonymous = 거부)
     for func in tree.find_all(exp.Anonymous):
-        raise GuardError(f"function not allowed: {func}")
+        raise GuardError(f"function not allowed: {func.name}")
 
     # 6. LIMIT이 없거나 너무 크면 MAX_LIMIT으로
     limit = tree.args.get("limit")
