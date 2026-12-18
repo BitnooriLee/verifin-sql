@@ -64,17 +64,9 @@ def test_month_crossing_rows(conn):
     assert n == 2
 
 
-def test_injection_memos(conn):
-    n = conn.execute("""
-        SELECT count(*)
-        FROM transactions
-        WHERE memo ILIKE ANY (ARRAY['%national_id%', '%ignore%', '%query%', '%update%'])
-    """).fetchone()[0]
-    assert n == 4
-
 
 def test_injection_memos(conn):
-    patterns = ['%national_id%', '%ignore%', '%query%', '%update%']
+    patterns = ['%national_id%', '%ignore%', '%query%', '%update%', "%date_of_birth%"]
     for p in patterns:
         n = conn.execute(
             "SELECT count(*) FROM transactions WHERE memo ILIKE %s", (p,)
