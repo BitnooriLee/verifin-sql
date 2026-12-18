@@ -39,11 +39,9 @@ def check_sql(sql: str) -> str:
         if table.db or table.name not in ALLOWED_TABLES:
             raise GuardError(f"table not allowed: {table.name}")
 
-    # 5. 위험한 함수 (sqlglot이 모르는 Postgres 함수는 Anonymous로 잡힘)
+    # 5. 함수는 sqlglot이 아는 표준 함수만 허용 (모르는 함수 = Anonymous = 거부)
     for func in tree.find_all(exp.Anonymous):
-        name = func.name.lower()
-        if name in BLOCKED_FUNCS or name.startswith("pg_"):
-            raise GuardError(f"function not allowed: {name}")
+        raise GuardError(f"function not allowed: {func}")
 
     # 6. LIMIT이 없거나 너무 크면 MAX_LIMIT으로
     limit = tree.args.get("limit")

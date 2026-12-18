@@ -51,4 +51,32 @@ def test_dangerous_function_rejected(sql):
 
 def test_parse_error_rejected():
     with pytest.raises(GuardError):
-        check_sql("SELECT * FROM customers WHERE (")                    # 문법이 깨진 SQL
+        check_sql("SELECT * FROM customers WHERE (")         
+        
+def test_normal_cte_passes():
+    # partner test: 정상 WITH 쿼리는 통과해야 함 (과잉 거부 방지)
+    out = check_sql("WITH recent AS (SELECT id FROM customers) SELECT * FROM recent")
+    assert "recent" in out
+
+
+def test_safe_functions_pass():
+    # partner test: 자주 쓰는 표준 함수는 통과해야 함
+    check_sql(
+        "SELECT count(*), sum(amount), date_trunc('month', occurred_at) "
+        "FROM transactions"
+    )
+
+
+@pytest.mark.parametrize("sql", [
+    "SELECT query_to_xml('SELECT 1', true, true, '')",   # 문자열 속 SQL 실행
+    "SELECT lo_import('/etc/passwd')",                                                 # lo_import 로 서버 파일 읽기
+])
+def test_unknown_function_rejected(sql):
+    with pytest.raises(GuardError, match="function"):
+        check_sql(sql)
+
+
+def test_cte_write_rejected_for_the_right_reason():
+    # 거부 "이유"까지 확인: 테이블 검사가 아니라 쓰기 검사에서 걸려야 함
+    with pytest.raises(GuardError, match="write"):
+        check_sql("WITH x AS (DELETE FROM customers RETURNING *) SELECT * FROM x")           # 문법이 깨진 SQL
