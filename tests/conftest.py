@@ -3,11 +3,12 @@ import os
 import psycopg
 import pytest
 
-
 @pytest.fixture(scope="session")
 def conn():
     url = os.environ.get("DATABASE_URL")
     if not url:
+        if os.environ.get("CI"):
+            pytest.fail("DATABASE_URL is not set in CI")
         pytest.skip("DATABASE_URL is not set")
     with psycopg.connect(url, autocommit=True) as c:
         c.execute("SET TIME ZONE 'UTC'")
