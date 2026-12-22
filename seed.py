@@ -6,6 +6,7 @@ import os
 import random
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from knowledge import insert_knowledge 
 
 import psycopg
 from faker import Faker
@@ -202,6 +203,8 @@ def main():
             account_ids,closed_account_ids = insert_accounts(cur, customer_ids, closed_customer_ids)
             insert_transactions(cur, account_ids, closed_account_ids, advisor_ids)
             insert_aml_flags(cur, customer_ids, closed_customer_ids)
+            insert_knowledge(cur)
+
     print("seed done")
 
 
