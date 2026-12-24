@@ -1,17 +1,31 @@
 from retrieve import retrieve
 
 
-def test_aml_question_finds_aml_docs(conn):
-    hits = retrieve(conn, "AML flag")
-    titles = [h["title"] for h in hits]
-    assert "AML flag" in titles          # glossary 줄의 title (knowledge.py에서 찾아보기)
+def non_schema(hits):
+    return [h for h in hits if h["kind"] != "schema"]
 
 
-def test_unrelated_question_finds_nothing(conn):
+def test_schema_always_included(conn):
     hits = retrieve(conn, "weather in Stockholm tomorrow")
-    assert hits == []            # 아무것도 안 맞으면 무엇이 돌아올까?
+    assert [h["kind"] for h in hits].count("schema") == 5
 
 
-def test_k_limits_results(conn):
+def test_aml_question_finds_aml_docs(conn):
+    titles = [h["title"] for h in retrieve(conn, "AML flag")]
+    assert "AML flag" in titles
+
+
+def test_unrelated_question_finds_only_schema(conn):
+    hits = retrieve(conn, "weather in Stockholm tomorrow")
+    assert non_schema(hits) == []
+
+
+def test_k_limits_search_results(conn):
     hits = retrieve(conn, "customers", k=2)
-    assert len(hits) <= 2
+    assert len(non_schema(hits)) <= 2
+
+
+def test_synonym_question_now_finds_example(conn):
+    # 2026-12-22: AND search returned [] for this question (vocabulary mismatch)
+    titles = [h["title"] for h in retrieve(conn, "How much money did I spend last month?")]
+    assert "last month's debits" in titles
