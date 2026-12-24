@@ -3,8 +3,9 @@
 DOCS = [
     # --- schema: one row per table, what it holds and how it joins ---
     ("schema", "customers table",
-     "customers(id, name, national_id, date_of_birth, status, advisor_id, email, phone). "
-     "status is one of active, inactive, closed. Each customer belongs to one advisor."),
+     "customers(id, name, date_of_birth, status, advisor_id, email, phone). "
+     "status is one of active, inactive, closed. Each customer belongs to one advisor. "
+     "national_id exists but is not readable: never select it, and never use SELECT *."),
     ("schema", "accounts table",
      "accounts(id, account_type, status, customer_id). "
      "account_type is savings or loan. customer_id links to customers.id."),        
