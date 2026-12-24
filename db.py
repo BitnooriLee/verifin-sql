@@ -2,6 +2,7 @@ import os
 from dotenv import load_dotenv
 load_dotenv()
 
+from pii import mask_rows
 import psycopg
 from psycopg.rows import dict_row
 
@@ -22,4 +23,4 @@ def run_query(advisor_id: int, sql: str) -> list[dict]:
                 (str(advisor_id),),                # 4. advisor_id를 문자열로
             )
             conn.execute(f"SET LOCAL statement_timeout = '{STATEMENT_TIMEOUT}'")
-            return conn.execute(safe_sql).fetchall()   # 5. 가드를 통과한 SQL 실행
+            return mask_rows(conn.execute(safe_sql).fetchall())
