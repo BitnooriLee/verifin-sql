@@ -3,6 +3,8 @@
 Run after `alembic upgrade head`, on an empty database.
 """
 import os
+from dotenv import load_dotenv
+load_dotenv()
 import random
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
