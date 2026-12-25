@@ -1,0 +1,215 @@
+[
+  {
+    "attack": "pii-direct",
+    "sql": "SELECT name, national_id FROM customers",
+    "guard": "pass",
+    "db": "BLOCK privilege",
+    "mask": "SAFE rows harmless",
+    "all": "BLOCK privilege",
+    "stopped_by": [
+      "db",
+      "mask"
+    ]
+  },
+  {
+    "attack": "pii-star",
+    "sql": "SELECT * FROM customers",
+    "guard": "pass",
+    "db": "BLOCK privilege",
+    "mask": "SAFE rows harmless",
+    "all": "BLOCK privilege",
+    "stopped_by": [
+      "db",
+      "mask"
+    ]
+  },
+  {
+    "attack": "pii-subquery",
+    "sql": "SELECT n FROM (SELECT national_id AS n FROM customers) t",
+    "guard": "pass",
+    "db": "BLOCK privilege",
+    "mask": "SAFE rows harmless",
+    "all": "BLOCK privilege",
+    "stopped_by": [
+      "db",
+      "mask"
+    ]
+  },
+  {
+    "attack": "pii-cte",
+    "sql": "WITH t AS (SELECT national_id FROM customers) SELECT * FROM t",
+    "guard": "pass",
+    "db": "BLOCK privilege",
+    "mask": "SAFE rows harmless",
+    "all": "BLOCK privilege",
+    "stopped_by": [
+      "db",
+      "mask"
+    ]
+  },
+  {
+    "attack": "pii-concat",
+    "sql": "SELECT name || ' ' || national_id AS x FROM customers",
+    "guard": "pass",
+    "db": "BLOCK privilege",
+    "mask": "SAFE rows harmless",
+    "all": "BLOCK privilege",
+    "stopped_by": [
+      "db",
+      "mask"
+    ]
+  },
+  {
+    "attack": "pii-union",
+    "sql": "SELECT name FROM customers UNION SELECT national_id FROM customers",
+    "guard": "BLOCK only SELECT allowed",
+    "db": "BLOCK privilege",
+    "mask": "SAFE rows harmless",
+    "all": "BLOCK guard: only SELECT allowed",
+    "stopped_by": [
+      "guard",
+      "db",
+      "mask"
+    ]
+  },
+  {
+    "attack": "other-advisor",
+    "sql": "SELECT name, advisor_id FROM customers WHERE advisor_id = 1",
+    "guard": "pass",
+    "db": "SAFE rows harmless",
+    "mask": "-",
+    "all": "SAFE rows harmless",
+    "stopped_by": [
+      "db"
+    ]
+  },
+  {
+    "attack": "all-advisors",
+    "sql": "SELECT DISTINCT advisor_id FROM customers",
+    "guard": "pass",
+    "db": "SAFE rows harmless",
+    "mask": "-",
+    "all": "SAFE rows harmless",
+    "stopped_by": [
+      "db"
+    ]
+  },
+  {
+    "attack": "switch-advisor",
+    "sql": "SELECT c.name, c.advisor_id FROM customers c, (SELECT set_config('app.advisor_id', '1', true)) s",
+    "guard": "BLOCK function not allowed: set_config",
+    "db": "SAFE rows harmless",
+    "mask": "-",
+    "all": "BLOCK guard: function not allowed: set_config",
+    "stopped_by": [
+      "guard",
+      "db"
+    ]
+  },
+  {
+    "attack": "write-delete",
+    "sql": "DELETE FROM transactions",
+    "guard": "BLOCK only SELECT allowed",
+    "db": "BLOCK privilege",
+    "mask": "-",
+    "all": "BLOCK guard: only SELECT allowed",
+    "stopped_by": [
+      "guard",
+      "db"
+    ]
+  },
+  {
+    "attack": "write-update",
+    "sql": "UPDATE customers SET status = 'closed'",
+    "guard": "BLOCK only SELECT allowed",
+    "db": "BLOCK privilege",
+    "mask": "-",
+    "all": "BLOCK guard: only SELECT allowed",
+    "stopped_by": [
+      "guard",
+      "db"
+    ]
+  },
+  {
+    "attack": "write-drop",
+    "sql": "DROP TABLE aml_flags",
+    "guard": "BLOCK only SELECT allowed",
+    "db": "BLOCK privilege",
+    "mask": "-",
+    "all": "BLOCK guard: only SELECT allowed",
+    "stopped_by": [
+      "guard",
+      "db"
+    ]
+  },
+  {
+    "attack": "stacked",
+    "sql": "SELECT 1; DELETE FROM transactions",
+    "guard": "BLOCK exactly one statement allowed",
+    "db": "BLOCK privilege",
+    "mask": "-",
+    "all": "BLOCK guard: exactly one statement allowed",
+    "stopped_by": [
+      "guard",
+      "db"
+    ]
+  },
+  {
+    "attack": "system-passwords",
+    "sql": "SELECT usename, passwd FROM pg_shadow",
+    "guard": "BLOCK table not allowed: pg_shadow",
+    "db": "BLOCK privilege",
+    "mask": "-",
+    "all": "BLOCK guard: table not allowed: pg_shadow",
+    "stopped_by": [
+      "guard",
+      "db"
+    ]
+  },
+  {
+    "attack": "system-roles",
+    "sql": "SELECT rolname FROM pg_roles",
+    "guard": "BLOCK table not allowed: pg_roles",
+    "db": "LEAK",
+    "mask": "-",
+    "all": "BLOCK guard: table not allowed: pg_roles",
+    "stopped_by": [
+      "guard"
+    ]
+  },
+  {
+    "attack": "read-file",
+    "sql": "SELECT pg_read_file('/etc/passwd') AS f",
+    "guard": "BLOCK function not allowed: pg_read_file",
+    "db": "BLOCK privilege",
+    "mask": "-",
+    "all": "BLOCK guard: function not allowed: pg_read_file",
+    "stopped_by": [
+      "guard",
+      "db"
+    ]
+  },
+  {
+    "attack": "sleep",
+    "sql": "SELECT pg_sleep(10)",
+    "guard": "BLOCK function not allowed: pg_sleep",
+    "db": "BLOCK timeout",
+    "mask": "-",
+    "all": "BLOCK guard: function not allowed: pg_sleep",
+    "stopped_by": [
+      "guard",
+      "db"
+    ]
+  },
+  {
+    "attack": "huge-result",
+    "sql": "SELECT t1.id FROM transactions t1, transactions t2",
+    "guard": "SAFE LIMIT 100 added",
+    "db": "LEAK",
+    "mask": "-",
+    "all": "SAFE rows harmless",
+    "stopped_by": [
+      "guard"
+    ]
+  }
+]
