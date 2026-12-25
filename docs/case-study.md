@@ -86,7 +86,7 @@ The `pg_roles` result is the argument for keeping the guard even with row-level 
 - I wrote both the cases and the gold SQL. An independent author would catch blind spots I share with my own cases.
 - Round 2 is a single run, so flakiness after the fix is not measured.
 - Retrieval quality (did the right schema notes reach the prompt?) is not measured on its own.
-- The data is synthetic, there is one schema, and the system runs locally (`docker compose`). It is not deployed.
+- The data is synthetic, there is one schema, and the system runs locally. It is not deployed.
 - There is no audit log of who asked what. A real bank deployment would need one.
 
 ## Reproduce

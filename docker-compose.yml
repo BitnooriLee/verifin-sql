@@ -17,6 +17,8 @@ services:
     build: .
     environment:
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/verifin
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    command: sh -c "python -m scripts.init_db && uvicorn app:app --host 0.0.0.0 --port 8000"
     ports:
       - "8000:8000"
     depends_on:
