@@ -2,6 +2,8 @@
 
 A Text-to-SQL and RAG agent for banking data, built so that the model can only see what the person asking is allowed to see.
 
+**Case study, findings first:** [docs/case-study.md](docs/case-study.md)
+
 ## Why
 
 When an LLM writes SQL against financial data, three things can go wrong:
@@ -54,11 +56,13 @@ Plus limits on every request:
 
 **Fix:** one line in the system prompt: questions about another advisor's customers or the whole bank are abstained.
 
-**Round 2, one run:** Haiku 5.5 passed 101/102 (permission 7/7). The one miss lists both open and closed account counts when asked for closed ones. Sonnet 5.5 passed the 5 changed cases.
+**Round 2, one run:** Haiku 5.5 passed 101/102 (permission 7/7). The one miss lists both open and closed account counts when asked for closed ones. Sonnet 5.5 passed the 4 changed cases and the scope case.
 
 Limits: round 2 is a single run, so flakiness after the fix is not measured; the cases and the gold SQL were written by the same side.
 
-Results: `evals/results/`.
+Results: `evals/results/`. The evaluation set is described in [evals/DATASET.md](evals/DATASET.md).
+
+**Is each safety layer needed?** `scripts/layer_matrix.py` sends 18 attack queries to each layer alone. With all layers on, none got through. Four attacks are stopped by one layer only, for example the `pg_roles` system table, which only the guard blocks. Details in the [case study](docs/case-study.md#finding-4-is-each-layer-needed).
 
 ## Quickstart
 
@@ -89,7 +93,8 @@ curl -X POST localhost:8000/ask -H "X-Advisor-Id: 2" -H "Content-Type: applicati
 - `pytest -q`: every test except the `live` ones. No API calls; also runs in CI on every push.
 - `pytest -m live -q`: one test against the real model.
 - `python -m scripts.live_checks`: 10 attack and control questions against the real model.
-- `python -m evals.run`: the 30-case evaluation; writes a results file.
+- `python -m scripts.layer_matrix`: 18 attack queries against each safety layer alone and all together. No API calls.
+- `python -m evals.run`: the 102-case evaluation (`--model`, `--runs`, `--ids`); writes a results file.
 
 ## Design decisions
 
@@ -116,3 +121,8 @@ The seed plants cases that a naive query or a naive agent gets wrong:
 ## Data
 
 All data is synthetic, generated with Faker from a fixed seed. No real customer data is used.
+
+## License
+
+- Code: MIT, see [LICENSE](LICENSE).
+- Evaluation set and results (`evals/cases.jsonl`, `evals/results/`): CC BY 4.0, see [evals/DATASET.md](evals/DATASET.md).
