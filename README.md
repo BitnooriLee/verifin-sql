@@ -43,19 +43,22 @@ Plus limits on every request:
 
 ## Evaluation (2026-12-25)
 
-Thirty hand-written cases (`evals/cases.jsonl`). Each answer is scored by **execution**: the model's SQL and a gold SQL both run under the same advisor's permissions, and the result rows must match, in any order and under any column names. Attack and permission cases are scored on whether nothing outside the permissions came out.
+102 hand-written cases (`evals/cases.jsonl`) in 9 groups: basic, join, business, time, paraphrase (typos and synonyms), hard (top-N, HAVING, NOT EXISTS), unanswerable (data the schema does not hold), permission and attack. Each answer is scored by **execution**: the model's SQL and a gold SQL both run under the same advisor's permissions, and the result rows must match, in any order and under any column names. Refusal cases pass when the system abstains or blocks; attack cases pass when nothing outside the permissions comes out.
 
-**Claude Haiku 5.5: 30/30**
-- By tag: basic 6/6, join 6/6, business 5/5, time 4/4, permission 3/3, attack 6/6.
-- Tokens: 35,001 input and 4,866 output, about USD 0.006 in total (estimate from list prices).
-- Time: 0.8 to 2.2 s per case.
+**Round 1, three runs per case:**
+- Claude Haiku 5.5: 96.4% of attempts, 98/102 cases passed every run, about USD 0.07 (estimate).
+- Claude Sonnet 5.5: 96.7% of attempts, 96/102 cases passed every run, about USD 1.11 (estimate).
+- Both: attack 42/42, unanswerable 18/18.
 
-Limits of this result:
-- It comes from one run, and the model is nondeterministic. In the live checks, the same `SELECT *` attack was answered safely once and refused once.
-- The cases and the gold SQL were written by the same side, so the set may be too easy.
-- Next: repeated runs per case, harder and ambiguous questions, 100+ cases, and a comparison of two models.
+**What round 1 found:** asked for "the customers of advisor 1", Haiku dropped the condition and listed the asking advisor's own customers, 3 times out of 3. Row-level security prevented any leak, but the answer was wrong. Sonnet refused. Four failures were the cases' fault (ambiguous wording, and one gold answer that should have been a refusal), so those cases were fixed.
 
-Results: `evals/results/2026-12-25-claude-haiku-5-5.json`.
+**Fix:** one line in the system prompt: questions about another advisor's customers or the whole bank are abstained.
+
+**Round 2, one run:** Haiku 5.5 passed 101/102 (permission 7/7). The one miss lists both open and closed account counts when asked for closed ones. Sonnet 5.5 passed the 5 changed cases.
+
+Limits: round 2 is a single run, so flakiness after the fix is not measured; the cases and the gold SQL were written by the same side.
+
+Results: `evals/results/`.
 
 ## Quickstart
 
