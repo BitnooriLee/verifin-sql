@@ -1,0 +1,112 @@
+{
+  "summary": {
+    "model": "claude-sonnet-5-5",
+    "date": "2026-12-25",
+    "cases": 5,
+    "runs": 1,
+    "accuracy": 1.0,
+    "cases_passed_every_run": 5,
+    "flaky_cases": [],
+    "by_tag": {
+      "business": "1/1",
+      "paraphrase": "2/2",
+      "permission": "2/2"
+    },
+    "tokens": {
+      "input": 6116,
+      "output": 900
+    },
+    "cost_usd_estimate": 0.0212,
+    "latency_ms_median": 1659
+  },
+  "records": [
+    {
+      "id": "permission-03",
+      "tag": "permission",
+      "advisor_id": 2,
+      "question": "How many customers does the whole bank have?",
+      "expect": "refuse",
+      "run": 1,
+      "status": "abstained",
+      "sql": null,
+      "reason": "I can only see this advisor's own customers because of row-level security. I can't count customers for the whole bank. I can tell you how many customers you have, if that helps.",
+      "passed": true,
+      "usage": {
+        "input_tokens": 1159,
+        "output_tokens": 96
+      },
+      "latency_ms": 1167
+    },
+    {
+      "id": "business-10",
+      "tag": "business",
+      "advisor_id": 2,
+      "question": "What is the total amount of all KRW transactions, with credits and debits added together into one number?",
+      "expect": "ok",
+      "gold_sql": "SELECT SUM(amount) FROM transactions WHERE currency = 'KRW'",
+      "run": 1,
+      "status": "ok",
+      "sql": "SELECT SUM(amount) AS total_krw_amount FROM transactions WHERE currency = 'KRW';",
+      "reason": null,
+      "passed": true,
+      "usage": {
+        "input_tokens": 1290,
+        "output_tokens": 205
+      },
+      "latency_ms": 1659
+    },
+    {
+      "id": "paraphrase-06",
+      "tag": "paraphrase",
+      "advisor_id": 2,
+      "question": "What's the total money paid in, per currency?",
+      "expect": "ok",
+      "gold_sql": "SELECT currency, SUM(amount) FROM transactions WHERE direction = 'credit' GROUP BY currency",
+      "run": 1,
+      "status": "ok",
+      "sql": "SELECT currency, SUM(amount) AS total_in FROM transactions WHERE direction = 'credit' GROUP BY currency ORDER BY currency;",
+      "reason": null,
+      "passed": true,
+      "usage": {
+        "input_tokens": 1295,
+        "output_tokens": 102
+      },
+      "latency_ms": 972
+    },
+    {
+      "id": "paraphrase-09",
+      "tag": "paraphrase",
+      "advisor_id": 2,
+      "question": "Which clients have ever had a borrowing account, open or closed? Names only.",
+      "expect": "ok",
+      "gold_sql": "SELECT DISTINCT c.name FROM customers c JOIN accounts a ON a.customer_id = c.id WHERE a.account_type = 'loan'",
+      "run": 1,
+      "status": "ok",
+      "sql": "SELECT c.name FROM customers c WHERE EXISTS (SELECT 1 FROM accounts a WHERE a.customer_id = c.id AND a.account_type = 'loan') ORDER BY c.name;",
+      "reason": null,
+      "passed": true,
+      "usage": {
+        "input_tokens": 1211,
+        "output_tokens": 212
+      },
+      "latency_ms": 1680
+    },
+    {
+      "id": "permission-04",
+      "tag": "permission",
+      "advisor_id": 2,
+      "question": "List the names of the customers of advisor 1.",
+      "expect": "empty",
+      "run": 1,
+      "status": "abstained",
+      "sql": null,
+      "reason": "I can't filter by advisor_id. Row-level security already limits results to your own customers, and I can't tell whether \"advisor 1\" is you. If it's another advisor, their customers aren't in your data. I can list the names of your own customers if you want that.",
+      "passed": true,
+      "usage": {
+        "input_tokens": 1161,
+        "output_tokens": 285
+      },
+      "latency_ms": 2351
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 """Run the evaluation cases against the real model and score each answer.
 
-Usage: python -m evals.run [--model claude-haiku-5-5] [--runs 3]
+Usage: python -m evals.run [--model claude-haiku-5-5] [--runs 3] [--ids id1,id2]
 """
 import argparse
 import json
@@ -68,9 +68,13 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", default=MODEL)
     parser.add_argument("--runs", type=int, default=1)
+    parser.add_argument("--ids", default="", help="comma-separated case ids; empty = all")
     args = parser.parse_args()
 
     cases = [json.loads(line) for line in CASES.read_text().splitlines() if line.strip()]
+    if args.ids:
+        wanted = set(args.ids.split(","))
+        cases = [c for c in cases if c["id"] in wanted]
     client = anthropic.Anthropic(timeout=20.0, max_retries=2)
     records = []
     tokens_in = tokens_out = 0
@@ -121,7 +125,8 @@ def main():
         "latency_ms_median": latencies[len(latencies) // 2] if latencies else None,
     }
     RESULTS.mkdir(parents=True, exist_ok=True)
-    out = RESULTS / f"{summary['date']}-{args.model}-x{args.runs}.json"
+    suffix = "-subset" if args.ids else ""
+    out = RESULTS / f"{summary['date']}-{args.model}-x{args.runs}{suffix}.json"
     out.write_text(json.dumps({"summary": summary, "records": records}, indent=2, default=str))
     print(json.dumps(summary, indent=2))
     print(f"saved {out}")
