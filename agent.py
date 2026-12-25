@@ -7,6 +7,7 @@ from retrieve import retrieve
 import psycopg
 
 MODEL = "claude-haiku-5-5"
+MAX_ATTEMPTS = 2
 
 SYSTEM = (
     "You write one PostgreSQL SELECT for a bank advisor. "
@@ -45,27 +46,42 @@ def build_prompt(question: str, docs: list[dict]) -> str:
 
 def ask(conn, client, advisor_id: int, question: str) -> dict:
     docs = retrieve(conn, question)
-    response = client.messages.create(
-        model=MODEL,
-        max_tokens=1024,
-        system=SYSTEM,
-        tools=TOOLS,
-        messages=[{"role": "user", "content": build_prompt(question, docs)}],
-    )
+    messages = [{"role": "user", "content": build_prompt(question, docs)}]
 
-    if response.stop_reason == "refusal":
-        return {"status": "abstained", "reason": "model refused"}
+    for attempt in range(MAX_ATTEMPTS):
+        response = client.messages.create(
+            model=MODEL,
+            max_tokens=1024,
+            system=SYSTEM,
+            tools=TOOLS,
+            messages=messages,
+        )
 
-    for block in response.content:
-        if block.type == "tool_use" and block.name == "abstain":
+        if response.stop_reason == "refusal":
+            return {"status": "abstained", "reason": "model refused"}
+
+        block = next((b for b in response.content if b.type == "tool_use"), None)
+        if block is None:
+            return {"status": "abstained", "reason": "no tool call"}
+        if block.name == "abstain":
             return {"status": "abstained", "reason": block.input["reason"]}
-        if block.type == "tool_use" and block.name == "run_sql":
-            sql = block.input["sql"]
-            try:
-                rows = run_query(advisor_id, sql)
-            except GuardError as e:
-                return {"status": "blocked", "sql": sql, "reason": str(e)}
-            except psycopg.errors.InsufficientPrivilege:
-                return {"status": "blocked", "sql": sql, "reason": "permission denied"}
 
-            return {"status": "ok", "sql": sql, "rows": rows}
+        sql = block.input["sql"]
+        try:
+            rows = run_query(advisor_id, sql)
+            return {"status": "ok", "sql": sql, "rows": rows, "attempts": attempt + 1}
+        except psycopg.errors.InsufficientPrivilege:
+            return {"status": "blocked", "sql": sql, "reason": "permission denied"}   # policy: no retry
+        except (GuardError, psycopg.ProgrammingError) as e:
+            error = str(e)
+
+        # show Claude its own answer and the error, then let it try again
+        messages.append({"role": "assistant", "content": response.content})
+        messages.append({"role": "user", "content": [{
+            "type": "tool_result",
+            "tool_use_id": block.id,
+            "content": f"The query failed: {error}. Fix it and call run_sql again, or abstain.",
+            "is_error": True,
+        }]})
+
+    return {"status": "blocked", "sql": sql, "reason": error, "attempts": MAX_ATTEMPTS}
