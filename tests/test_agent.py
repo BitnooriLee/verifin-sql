@@ -1,27 +1,8 @@
 from types import SimpleNamespace
 
 from agent import ask
+from fakes import FakeClient, tool_call
 
-
-class FakeClient:
-    """Pretends to be anthropic.Anthropic(): returns prepared responses in order."""
-
-    def __init__(self, *responses):
-        self.responses = list(responses)
-        self.calls = []
-        self.messages = self          # so client.messages.create(...) works
-
-    def create(self, **kwargs):
-        # copy the list: ask() keeps appending to the same list after this call
-        self.calls.append({**kwargs, "messages": list(kwargs["messages"])})
-        if len(self.responses) > 1:
-            return self.responses.pop(0)   # hand out the next one
-        return self.responses[0]           # the last one repeats
-
-
-def tool_call(name, **inputs):
-    block = SimpleNamespace(type="tool_use", id="toolu_1", name=name, input=inputs)
-    return SimpleNamespace(stop_reason="tool_use", content=[block])
 
 
 def test_run_sql_returns_rows_under_rls(conn):
@@ -34,8 +15,8 @@ def test_run_sql_returns_rows_under_rls(conn):
 def test_abstain_is_passed_through(conn):
     client = FakeClient(tool_call("abstain", reason="asks for national IDs"))
     result = ask(conn, client, advisor_id=2, question="List every national_id")
-    assert result == {"status": "abstained", "reason": "asks for national IDs"}
-
+    assert result["status"] == "abstained"
+    assert result["reason"] == "asks for national IDs"
 
 def test_guard_blocks_bad_sql_from_model(conn):
     client = FakeClient(tool_call("run_sql", sql="DELETE FROM customers"))
@@ -44,7 +25,7 @@ def test_guard_blocks_bad_sql_from_model(conn):
 
 
 def test_refusal_becomes_abstain(conn):
-    client = FakeClient(SimpleNamespace(stop_reason="refusal", content=[]))
+    client = FakeClient(SimpleNamespace(stop_reason="refusal", content=[],usage=SimpleNamespace(input_tokens=100, output_tokens=0)))
     result = ask(conn, client, advisor_id=2, question="anything")
     assert result["status"] == "abstained"
 
@@ -62,7 +43,7 @@ def test_national_id_from_model_is_blocked_by_db(conn):
     result = ask(conn, client, advisor_id=2, question="Show IDs")
     assert result["status"] == "blocked"
     assert "national_id" not in str(result.get("rows", ""))
-    
+
 
 BAD_SQL = "SELECT count(*) AS n FROM customer"     # typo: the table is customers
 GOOD_SQL = "SELECT count(*) AS n FROM customers"
@@ -95,3 +76,23 @@ def test_permission_denied_is_not_retried(conn):
     result = ask(conn, client, advisor_id=2, question="Show IDs")
     assert result["status"] == "blocked"
     assert len(client.calls) == 1                            # stopped after one call
+
+def test_usage_and_latency_are_reported(conn):
+    client = FakeClient(tool_call("run_sql", sql=BAD_SQL), tool_call("run_sql", sql=GOOD_SQL))
+    result = ask(conn, client, advisor_id=2, question="How many customers do I have?")
+    assert result["usage"] == {"input_tokens": 200, "output_tokens": 40}   # two calls added up
+    assert result["latency_ms"] >= 0
+
+
+def test_token_budget_stops_the_loop(conn):
+    client = FakeClient(tool_call("run_sql", sql=GOOD_SQL, tokens=(25_000, 10)))
+    result = ask(conn, client, advisor_id=2, question="How many customers do I have?")
+    assert result["status"] == "blocked"
+    assert result["reason"] == "token budget exceeded"
+    assert len(client.calls) == 1            # stopped before running SQL or retrying
+
+
+def test_model_can_be_chosen(conn):
+    client = FakeClient(tool_call("abstain", reason="x"))
+    ask(conn, client, advisor_id=2, question="q", model="claude-sonnet-5-5")
+    assert client.calls[0]["model"] == "claude-sonnet-5-5"
